@@ -19,7 +19,7 @@ class Facility(models.Model):
 
 
 class User(AbstractUser):
-       class Role(models.TextChoices):
+    class Role(models.TextChoices):
         ADMIN = "admin", "System Administrator"
         FACILITY_MANAGER = "facility_manager", "Facility Manager"
         INVENTORY_OFFICER = "inventory_officer", "Inventory Officer / Pharmacist"
@@ -28,7 +28,13 @@ class User(AbstractUser):
         CLINICIAN = "clinician", "Clinician"
         LAB_PERSONNEL = "lab_personnel", "Laboratory Personnel"
         AUDITOR = "auditor", "Auditor"
-        
+
+    # Empty only for the platform superuser.
+    facility = models.ForeignKey(Facility, null=True, blank=True,
+                                 on_delete=models.PROTECT, related_name="users")
+    role = models.CharField(max_length=20, choices=Role.choices, blank=True)
+
+
 class AuditLog(models.Model):
     facility = models.ForeignKey(Facility, on_delete=models.PROTECT)
     actor = models.ForeignKey(User, on_delete=models.PROTECT)
@@ -38,3 +44,14 @@ class AuditLog(models.Model):
 
     class Meta:
         ordering = ["-id"]
+
+
+class Notification(models.Model):
+    recipient = models.ForeignKey(User, on_delete=models.CASCADE,
+                                  related_name="notifications")
+    message = models.CharField(max_length=255)
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-id"]        

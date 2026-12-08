@@ -1,7 +1,7 @@
 from django.urls import path
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
-from . import views
+from . import notifications, views
 
 urlpatterns = [
     path("facilities/register/", views.RegisterFacilityView.as_view()),
@@ -10,4 +10,6 @@ urlpatterns = [
     path("me/", views.MeView.as_view()),
     path("users/", views.UserListCreateView.as_view()),
     path("audit-logs/", views.AuditLogListView.as_view()),
+    path("notifications/", notifications.NotificationListView.as_view()),
+    path("notifications/<int:pk>/read/", notifications.MarkReadView.as_view()),
 ]
