@@ -18,7 +18,7 @@ class PlatformTests(APITestCase):
                                     {"username": username, "password": PASSWORD})
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {response.data['access']}")
 
-    def add_user(self, username, role="doctor", **extra):
+    def add_user(self, username, role="clinician", **extra):
         return self.client.post("/api/users/", {
             "username": username, "password": PASSWORD, "role": role, **extra})
 
@@ -57,5 +57,5 @@ class PlatformTests(APITestCase):
         self.register("Alpha", "alpha")
         self.login("alpha")
         response = self.client.post("/api/users/", {
-            "username": "doc", "password": "123", "role": "doctor"})
+            "username": "doc", "password": "123", "role": "clinician"})
         self.assertEqual(response.status_code, 400)

@@ -19,18 +19,16 @@ class Facility(models.Model):
 
 
 class User(AbstractUser):
-    class Role(models.TextChoices):
-        ADMIN = "admin"
-        DOCTOR = "doctor"
-        PHARMACIST = "pharmacist"
-        LAB_TECH = "lab_tech"
-
-    # Empty only for the platform superuser.
-    facility = models.ForeignKey(Facility, null=True, blank=True,
-                                 on_delete=models.PROTECT, related_name="users")
-    role = models.CharField(max_length=20, choices=Role.choices, blank=True)
-
-
+       class Role(models.TextChoices):
+        ADMIN = "admin", "System Administrator"
+        FACILITY_MANAGER = "facility_manager", "Facility Manager"
+        INVENTORY_OFFICER = "inventory_officer", "Inventory Officer / Pharmacist"
+        SAFETY_OFFICER = "safety_officer", "Drug Safety / Recall Officer"
+        SURVEILLANCE_OFFICER = "surveillance_officer", "Surveillance Officer"
+        CLINICIAN = "clinician", "Clinician"
+        LAB_PERSONNEL = "lab_personnel", "Laboratory Personnel"
+        AUDITOR = "auditor", "Auditor"
+        
 class AuditLog(models.Model):
     facility = models.ForeignKey(Facility, on_delete=models.PROTECT)
     actor = models.ForeignKey(User, on_delete=models.PROTECT)
