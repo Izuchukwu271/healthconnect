@@ -17,7 +17,8 @@ def check_password(attrs):
 
 class RegisterFacilitySerializer(serializers.Serializer):
     facility_name = serializers.CharField(max_length=150)
-    kind = serializers.ChoiceField(choices=Facility.Kind.choices)
+    kind = serializers.ChoiceField(
+        choices=[c for c in Facility.Kind.choices if c[0] != Facility.Kind.REGULATOR])
     username = serializers.CharField(max_length=150)
     password = serializers.CharField(write_only=True)
 

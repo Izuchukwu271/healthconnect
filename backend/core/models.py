@@ -9,6 +9,8 @@ class Facility(models.Model):
         HOSPITAL = "hospital"
         PHARMACY = "pharmacy"
         LABORATORY = "laboratory"
+        # Created by a platform administrator only, never by self-registration.
+        REGULATOR = "regulator"
 
     name = models.CharField(max_length=150, unique=True)
     kind = models.CharField(max_length=20, choices=Kind.choices)

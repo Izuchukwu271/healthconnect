@@ -40,6 +40,7 @@ INSTALLED_APPS = [
     "drf_spectacular",
     "core",
     "inventory",
+    "safety",
 ]
 
 MIDDLEWARE = [
