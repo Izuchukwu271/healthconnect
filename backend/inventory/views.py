@@ -1,7 +1,7 @@
 from django.db import transaction
 from django.db.models import ProtectedError
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import filters, generics, mixins, permissions, viewsets
 from rest_framework.response import Response
 from rest_framework.exceptions import ValidationError
@@ -120,3 +120,18 @@ class InventorySettingsView(generics.RetrieveUpdateAPIView):
 
     def get_object(self):
         return self.request.user.facility
+
+
+class AvailabilityView(generics.GenericAPIView):
+    """Where else is a medicine in stock? Other facilities that allow sharing."""
+
+    permission_classes = [IsFacilityMember]
+    serializer_class = None
+
+    @extend_schema(parameters=[OpenApiParameter("search", str, required=True)],
+                   responses=OpenApiTypes.OBJECT)
+    def get(self, request):
+        term = request.query_params.get("search", "").strip()
+        if len(term) < 3:  # prevents dumping every facility's stock
+            raise ValidationError({"search": "Enter at least 3 characters."})
+        return Response({"results": alerts.availability(request.user, term)})

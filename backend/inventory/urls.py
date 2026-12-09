@@ -12,4 +12,5 @@ from django.urls import path
 urlpatterns = [
     path("alerts/", views.AlertsView.as_view()),
     path("settings/", views.InventorySettingsView.as_view()),
+    path("availability/", views.AvailabilityView.as_view()),
 ] + router.urls

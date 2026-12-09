@@ -71,4 +71,4 @@ class InventorySettingsSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Facility
-        fields = ["expiry_warning_days"]
+        fields = ["expiry_warning_days", "share_availability"]

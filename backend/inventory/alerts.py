@@ -44,3 +44,24 @@ def notify_low_stock(medicine):
         notify(medicine.facility, ALERT_ROLES,
                f"Low stock: {medicine.name} {medicine.strength} "
                f"({total} left, minimum {medicine.minimum_stock})")
+
+
+def availability(user, term):
+    """Non-expired stock of matching medicines in facilities that share (FR-INV-09).
+
+    Only names and totals are exposed: never batches, users or transactions.
+    """
+    today = timezone.localdate()
+    rows = (Batch.objects
+            .filter(medicine__name__icontains=term, quantity__gt=0,
+                    expiry_date__gte=today, medicine__facility__share_availability=True)
+            .exclude(medicine__facility=user.facility)
+            .values("medicine__facility__name", "medicine__facility__kind",
+                    "medicine__name", "medicine__form", "medicine__strength")
+            .annotate(available=Sum("quantity"))
+            .order_by("medicine__name", "-available"))
+    return [{"facility": r["medicine__facility__name"],
+             "facility_kind": r["medicine__facility__kind"],
+             "medicine": r["medicine__name"], "form": r["medicine__form"],
+             "strength": r["medicine__strength"], "available": r["available"]}
+            for r in rows]

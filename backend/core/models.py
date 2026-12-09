@@ -15,6 +15,8 @@ class Facility(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     # Batches expiring within this many days are flagged (FR-INV-07).
     expiry_warning_days = models.PositiveIntegerField(default=90)
+    # Access policy: may other facilities see this facility's stock levels? (FR-INV-09)
+    share_availability = models.BooleanField(default=True)
 
     def __str__(self):
         return self.name
