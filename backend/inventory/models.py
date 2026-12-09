@@ -11,6 +11,8 @@ class Medicine(models.Model):
     name = models.CharField(max_length=150)
     form = models.CharField(max_length=50)       # tablet, syrup, injection
     strength = models.CharField(max_length=50)   # 500 mg
+    # Alert when total stock falls to this level or below; 0 = no alert (FR-INV-08).
+    minimum_stock = models.PositiveIntegerField(default=0)
 
     class Meta:
         ordering = ["name", "id"]

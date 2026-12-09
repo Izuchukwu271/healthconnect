@@ -1,13 +1,18 @@
 from django.db import transaction
 from django.db.models import ProtectedError
-from rest_framework import filters, mixins, permissions, viewsets
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
+from rest_framework import filters, generics, mixins, permissions, viewsets
+from rest_framework.response import Response
 from rest_framework.exceptions import ValidationError
 
 from core.models import AuditLog
 from core.permissions import IsFacilityMember
 
+from . import alerts
 from .models import Batch, Medicine, StockTransaction
-from .serializers import (BatchSerializer, MedicineSerializer,
+from .serializers import (BatchSerializer, InventorySettingsSerializer,
+                          MedicineSerializer,
                           StockTransactionSerializer)
 from .services import move_stock
 
@@ -91,3 +96,27 @@ class StockTransactionViewSet(mixins.CreateModelMixin, mixins.ListModelMixin,
         data = serializer.validated_data
         serializer.instance = move_stock(
             data["batch"], data["kind"], data["quantity"], self.request.user)
+
+
+class AlertsView(generics.GenericAPIView):
+    """Current expiry and low-stock alerts for the caller's facility."""
+
+    permission_classes = [IsFacilityMember]
+    serializer_class = None
+
+    @extend_schema(responses=OpenApiTypes.OBJECT)
+    def get(self, request):
+        facility = request.user.facility
+        return Response({"expiry": alerts.expiry_alerts(facility),
+                         "low_stock": alerts.low_stock_alerts(facility)})
+
+
+class InventorySettingsView(generics.RetrieveUpdateAPIView):
+    serializer_class = InventorySettingsSerializer
+    http_method_names = ["get", "patch", "head", "options"]
+
+    def get_permissions(self):
+        return [CanManageInventory()]
+
+    def get_object(self):
+        return self.request.user.facility

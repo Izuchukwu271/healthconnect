@@ -3,6 +3,7 @@ from rest_framework.exceptions import ValidationError
 
 from core.models import AuditLog
 
+from .alerts import notify_low_stock
 from .models import Batch, StockTransaction
 
 
@@ -24,4 +25,6 @@ def move_stock(batch, kind, quantity, user):
         balance_after=batch.quantity, performed_by=user)
     AuditLog.objects.create(facility=user.facility, actor=user,
                             action=f"stock.{kind}", target=str(record.pk))
+    if kind == StockTransaction.Kind.ISSUE:
+        notify_low_stock(batch.medicine)
     return record

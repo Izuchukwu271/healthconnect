@@ -1,12 +1,14 @@
 from rest_framework import serializers
 
+from core.models import Facility
+
 from .models import Batch, Medicine, StockTransaction
 
 
 class MedicineSerializer(serializers.ModelSerializer):
     class Meta:
         model = Medicine
-        fields = ["id", "name", "form", "strength"]
+        fields = ["id", "name", "form", "strength", "minimum_stock"]
 
     def validate(self, attrs):
         values = {}
@@ -62,3 +64,11 @@ class StockTransactionSerializer(serializers.ModelSerializer):
         if batch.medicine.facility_id != self.context["request"].user.facility_id:
             raise serializers.ValidationError("Batch not found.")
         return batch
+
+
+class InventorySettingsSerializer(serializers.ModelSerializer):
+    expiry_warning_days = serializers.IntegerField(min_value=1, max_value=730)
+
+    class Meta:
+        model = Facility
+        fields = ["expiry_warning_days"]

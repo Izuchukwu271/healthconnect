@@ -7,4 +7,9 @@ router.register("medicines", views.MedicineViewSet, basename="medicine")
 router.register("batches", views.BatchViewSet, basename="batch")
 router.register("transactions", views.StockTransactionViewSet, basename="transaction")
 
-urlpatterns = router.urls
+from django.urls import path
+
+urlpatterns = [
+    path("alerts/", views.AlertsView.as_view()),
+    path("settings/", views.InventorySettingsView.as_view()),
+] + router.urls

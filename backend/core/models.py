@@ -13,6 +13,8 @@ class Facility(models.Model):
     name = models.CharField(max_length=150, unique=True)
     kind = models.CharField(max_length=20, choices=Kind.choices)
     created_at = models.DateTimeField(auto_now_add=True)
+    # Batches expiring within this many days are flagged (FR-INV-07).
+    expiry_warning_days = models.PositiveIntegerField(default=90)
 
     def __str__(self):
         return self.name
@@ -54,4 +56,4 @@ class Notification(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ["-id"]        
+        ordering = ["-id"]
