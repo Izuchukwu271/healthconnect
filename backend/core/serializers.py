@@ -3,7 +3,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from rest_framework import serializers
 
-from .models import AuditLog, Facility, User
+from .models import AuditLog, Facility, SecurityEvent, User
 
 
 def check_password(attrs):
@@ -84,3 +84,9 @@ class FacilityProfileSerializer(serializers.ModelSerializer):
         model = Facility
         fields = ["name", "kind", "area"]
         read_only_fields = ["name", "kind"]
+
+
+class SecurityEventSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SecurityEvent
+        fields = ["id", "event", "username", "ip_address", "created_at"]

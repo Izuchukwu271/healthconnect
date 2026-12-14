@@ -1,10 +1,19 @@
-from django.db import transaction
+from datetime import timedelta
+
+from django.db import connection, transaction
+from django.utils import timezone
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
+from rest_framework.exceptions import AuthenticationFailed
+from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
+from rest_framework_simplejwt.views import TokenObtainPairView
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 
-from .models import AuditLog, User
+from .models import AuditLog, SecurityEvent, User
 from .permissions import IsFacilityAdmin, IsFacilityMember
 from .serializers import (AuditLogSerializer, FacilityProfileSerializer, MeSerializer,
+                          SecurityEventSerializer,
                           RegisterFacilitySerializer, UserSerializer)
 
 
@@ -63,3 +72,58 @@ class FacilityProfileView(generics.RetrieveUpdateAPIView):
 
     def get_object(self):
         return self.request.user.facility
+
+
+class LoginView(TokenObtainPairView):
+    """Login that records successes and failures (FR-ERP-05)."""
+
+    def record(self, request, event):
+        username = str(request.data.get("username", ""))[:150]
+        user = User.objects.filter(username=username).first()
+        SecurityEvent.objects.create(
+            event=event, username=username, facility=user.facility if user else None,
+            ip_address=request.META.get("REMOTE_ADDR"))
+
+    def post(self, request, *args, **kwargs):
+        try:
+            response = super().post(request, *args, **kwargs)
+        except (AuthenticationFailed, InvalidToken, TokenError):
+            self.record(request, SecurityEvent.Event.LOGIN_FAILED)
+            raise
+        self.record(request, SecurityEvent.Event.LOGIN_SUCCESS)
+        return response
+
+
+class SecurityEventListView(generics.ListAPIView):
+    serializer_class = SecurityEventSerializer
+    permission_classes = [IsFacilityAdmin]
+
+    def get_queryset(self):
+        return SecurityEvent.objects.filter(facility=self.request.user.facility)
+
+
+class HealthView(generics.GenericAPIView):
+    """Basic operational information for the facility administrator (FR-ERP-07)."""
+
+    permission_classes = [IsFacilityAdmin]
+    serializer_class = None
+
+    @extend_schema(responses=OpenApiTypes.OBJECT)
+    def get(self, request):
+        facility = request.user.facility
+        since = timezone.now() - timedelta(hours=24)
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT 1")
+            database = "ok"
+        except Exception:
+            return Response({"status": "degraded", "database": "error"}, status=503)
+        return Response({
+            "status": "ok", "database": database, "server_time": timezone.now(),
+            "facility": facility.name,
+            "active_users": User.objects.filter(facility=facility, is_active=True).count(),
+            "failed_logins_24h": SecurityEvent.objects.filter(
+                facility=facility, event="login_failed", created_at__gte=since).count(),
+            "audit_events_24h": AuditLog.objects.filter(
+                facility=facility, created_at__gte=since).count(),
+        })

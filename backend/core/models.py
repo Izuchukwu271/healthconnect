@@ -63,3 +63,20 @@ class Notification(models.Model):
 
     class Meta:
         ordering = ["-id"]
+
+
+class SecurityEvent(models.Model):
+    """Login attempts (FR-ERP-05). Never stores passwords."""
+
+    class Event(models.TextChoices):
+        LOGIN_SUCCESS = "login_success"
+        LOGIN_FAILED = "login_failed"
+
+    event = models.CharField(max_length=20, choices=Event.choices)
+    username = models.CharField(max_length=150)
+    facility = models.ForeignKey(Facility, null=True, blank=True, on_delete=models.SET_NULL)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-id"]
