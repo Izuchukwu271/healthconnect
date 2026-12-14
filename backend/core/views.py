@@ -4,7 +4,7 @@ from rest_framework.response import Response
 
 from .models import AuditLog, User
 from .permissions import IsFacilityAdmin, IsFacilityMember
-from .serializers import (AuditLogSerializer, MeSerializer,
+from .serializers import (AuditLogSerializer, FacilityProfileSerializer, MeSerializer,
                           RegisterFacilitySerializer, UserSerializer)
 
 
@@ -52,3 +52,14 @@ class AuditLogListView(generics.ListAPIView):
     def get_queryset(self):
         return AuditLog.objects.filter(
             facility=self.request.user.facility).select_related("actor")
+
+
+class FacilityProfileView(generics.RetrieveUpdateAPIView):
+    """The admin can set the facility's surveillance area."""
+
+    serializer_class = FacilityProfileSerializer
+    permission_classes = [IsFacilityAdmin]
+    http_method_names = ["get", "patch", "head", "options"]
+
+    def get_object(self):
+        return self.request.user.facility

@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     "inventory",
     "safety",
     "patients",
+    "surveillance",
 ]
 
 MIDDLEWARE = [

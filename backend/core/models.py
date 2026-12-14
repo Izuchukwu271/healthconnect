@@ -19,6 +19,8 @@ class Facility(models.Model):
     expiry_warning_days = models.PositiveIntegerField(default=90)
     # Access policy: may other facilities see this facility's stock levels? (FR-INV-09)
     share_availability = models.BooleanField(default=True)
+    # Surveillance area (region/district) used to group disease reports.
+    area = models.CharField(max_length=100, blank=True)
 
     def __str__(self):
         return self.name

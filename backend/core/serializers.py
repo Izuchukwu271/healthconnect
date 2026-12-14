@@ -19,6 +19,7 @@ class RegisterFacilitySerializer(serializers.Serializer):
     facility_name = serializers.CharField(max_length=150)
     kind = serializers.ChoiceField(
         choices=[c for c in Facility.Kind.choices if c[0] != Facility.Kind.REGULATOR])
+    area = serializers.CharField(max_length=100, required=False, allow_blank=True, default="")
     username = serializers.CharField(max_length=150)
     password = serializers.CharField(write_only=True)
 
@@ -37,7 +38,8 @@ class RegisterFacilitySerializer(serializers.Serializer):
 
     @transaction.atomic
     def create(self, data):
-        facility = Facility.objects.create(name=data["facility_name"], kind=data["kind"])
+        facility = Facility.objects.create(
+            name=data["facility_name"], kind=data["kind"], area=data["area"])
         user = User.objects.create_user(
             username=data["username"], password=data["password"],
             facility=facility, role=User.Role.ADMIN)
@@ -75,3 +77,10 @@ class MeSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = ["username", "role", "facility"]
+
+
+class FacilityProfileSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Facility
+        fields = ["name", "kind", "area"]
+        read_only_fields = ["name", "kind"]

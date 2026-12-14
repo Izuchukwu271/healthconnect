@@ -8,6 +8,7 @@ urlpatterns = [
     path("auth/login/", TokenObtainPairView.as_view()),
     path("auth/refresh/", TokenRefreshView.as_view()),
     path("me/", views.MeView.as_view()),
+    path("facility/", views.FacilityProfileView.as_view()),
     path("users/", views.UserListCreateView.as_view()),
     path("audit-logs/", views.AuditLogListView.as_view()),
     path("notifications/", notifications.NotificationListView.as_view()),
