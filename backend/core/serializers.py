@@ -73,10 +73,11 @@ class AuditLogSerializer(serializers.ModelSerializer):
 
 class MeSerializer(serializers.ModelSerializer):
     facility = serializers.CharField(source="facility.name")
+    facility_kind = serializers.CharField(source="facility.kind")
 
     class Meta:
         model = User
-        fields = ["username", "role", "facility"]
+        fields = ["username", "role", "facility", "facility_kind"]
 
 
 class FacilityProfileSerializer(serializers.ModelSerializer):
