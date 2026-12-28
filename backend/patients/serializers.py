@@ -57,12 +57,17 @@ class LabRequestSerializer(serializers.ModelSerializer):
     requested_by = serializers.CharField(source="requested_by.username", read_only=True)
     specimen = SpecimenSerializer(read_only=True)
     result = ResultSerializer(read_only=True)
+    bill = serializers.SerializerMethodField()
 
     class Meta:
         model = LabRequest
         fields = ["id", "request_number", "patient", "patient_number", "patient_name",
                   "test_name", "priority", "status", "requested_by", "created_at",
-                  "specimen", "result"]
+                  "specimen", "result", "bill"]
+
+    def get_bill(self, obj):
+        bill = getattr(obj, "bill", None)
+        return {"id": bill.pk, "amount": bill.amount, "status": bill.status} if bill else None
         read_only_fields = ["status"]
 
     def validate_patient(self, patient):

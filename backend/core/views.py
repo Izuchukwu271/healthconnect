@@ -11,7 +11,7 @@ from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 
 from .models import AuditLog, SecurityEvent, User
-from .permissions import IsFacilityAdmin, IsFacilityMember
+from .permissions import IsAdminOrAuditor, IsFacilityAdmin, IsFacilityMember
 from .serializers import (AuditLogSerializer, FacilityProfileSerializer, MeSerializer,
                           SecurityEventSerializer,
                           RegisterFacilitySerializer, UserSerializer)
@@ -56,7 +56,7 @@ class UserListCreateView(generics.ListCreateAPIView):
 
 class AuditLogListView(generics.ListAPIView):
     serializer_class = AuditLogSerializer
-    permission_classes = [IsFacilityAdmin]
+    permission_classes = [IsAdminOrAuditor]
 
     def get_queryset(self):
         return AuditLog.objects.filter(
@@ -96,7 +96,7 @@ class LoginView(TokenObtainPairView):
 
 class SecurityEventListView(generics.ListAPIView):
     serializer_class = SecurityEventSerializer
-    permission_classes = [IsFacilityAdmin]
+    permission_classes = [IsAdminOrAuditor]
 
     def get_queryset(self):
         return SecurityEvent.objects.filter(facility=self.request.user.facility)

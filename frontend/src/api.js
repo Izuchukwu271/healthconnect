@@ -1,5 +1,5 @@
 // All calls to the Django API go through here.
-const BASE = "/api";
+const BASE = "/api/v1";
 
 function read(key) {
   try { return localStorage.getItem(key); } catch { return null; }
@@ -77,3 +77,15 @@ export const api = {
   del: (path) => request(path, { method: "DELETE" }),
   blob: (path) => request(path, { blob: true }),
 };
+
+// Fetch a PDF with the login token and open it in a new tab.
+export async function openPdf(path) {
+  const tab = window.open("", "_blank"); // opened first so pop-up blockers allow it
+  try {
+    const url = URL.createObjectURL(await api.blob(path));
+    if (tab) tab.location.href = url; else window.location.href = url;
+  } catch (error) {
+    tab?.close();
+    throw error;
+  }
+}

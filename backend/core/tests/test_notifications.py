@@ -22,11 +22,11 @@ class NotificationTests(APITestCase):
 
     def test_owner_can_list_and_mark_read(self):
         self.client.force_authenticate(self.officer)
-        item = self.client.get("/api/notifications/").data["results"][0]
-        response = self.client.post(f"/api/notifications/{item['id']}/read/")
+        item = self.client.get("/api/v1/notifications/").data["results"][0]
+        response = self.client.post(f"/api/v1/notifications/{item['id']}/read/")
         self.assertTrue(response.data["is_read"])
 
     def test_other_users_cannot_read_it(self):
         self.client.force_authenticate(self.outsider)
         pk = self.officer.notifications.get().pk
-        self.assertEqual(self.client.post(f"/api/notifications/{pk}/read/").status_code, 404)
+        self.assertEqual(self.client.post(f"/api/v1/notifications/{pk}/read/").status_code, 404)

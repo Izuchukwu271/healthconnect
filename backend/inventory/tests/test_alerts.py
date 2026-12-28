@@ -32,24 +32,24 @@ class AlertTests(APITestCase):
 
     def test_expiry_statuses(self):
         rows = {r["batch_number"]: r["status"]
-                for r in self.client.get("/api/inventory/alerts/").data["expiry"]}
+                for r in self.client.get("/api/v1/inventory/alerts/").data["expiry"]}
         self.assertEqual(rows, {"OLD": "expired", "SOON": "expiring_soon"})
 
     def test_warning_period_is_configurable(self):
-        self.client.patch("/api/inventory/settings/", {"expiry_warning_days": 500})
-        rows = self.client.get("/api/inventory/alerts/").data["expiry"]
+        self.client.patch("/api/v1/inventory/settings/", {"expiry_warning_days": 500})
+        rows = self.client.get("/api/v1/inventory/alerts/").data["expiry"]
         self.assertIn("FAR", [r["batch_number"] for r in rows])
 
     def test_clinician_cannot_change_settings(self):
         self.client.force_authenticate(self.clinician)
-        response = self.client.patch("/api/inventory/settings/", {"expiry_warning_days": 5})
+        response = self.client.patch("/api/v1/inventory/settings/", {"expiry_warning_days": 5})
         self.assertEqual(response.status_code, 403)
 
     def test_low_stock_detected_and_officer_notified_on_issue(self):
-        self.assertEqual(self.client.get("/api/inventory/alerts/").data["low_stock"], [])
+        self.assertEqual(self.client.get("/api/v1/inventory/alerts/").data["low_stock"], [])
         move_stock(self.far, "issue", 100, self.officer)  # total 55 -> still fine
         move_stock(self.soon, "issue", 40, self.officer)  # total 15 -> low
-        low = self.client.get("/api/inventory/alerts/").data["low_stock"]
+        low = self.client.get("/api/v1/inventory/alerts/").data["low_stock"]
         self.assertEqual(low[0]["total"], 15)
         self.assertEqual(self.officer.notifications.count(), 1)
         self.assertEqual(self.clinician.notifications.count(), 0)
@@ -62,5 +62,5 @@ class AlertTests(APITestCase):
         other = Facility.objects.create(name="Beta", kind="pharmacy")
         user = User.objects.create_user(username="o2", facility=other, role="inventory_officer")
         self.client.force_authenticate(user)
-        data = self.client.get("/api/inventory/alerts/").data
+        data = self.client.get("/api/v1/inventory/alerts/").data
         self.assertEqual((data["expiry"], data["low_stock"]), ([], []))

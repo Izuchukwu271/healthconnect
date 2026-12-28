@@ -28,13 +28,13 @@ class SurveillanceTests(APITestCase):
 
     def report(self, user, cases=5, days_ago=0, disease=None):
         self.client.force_authenticate(user)
-        return self.client.post("/api/surveillance/reports/", {
+        return self.client.post("/api/v1/surveillance/reports/", {
             "disease": (disease or self.cholera).pk, "case_count": cases,
             "report_date": (TODAY - timedelta(days=days_ago)).isoformat()})
 
     def review(self, report_id, action, data=None):
         self.client.force_authenticate(self.officer)
-        return self.client.post(f"/api/surveillance/reports/{report_id}/{action}/", data or {})
+        return self.client.post(f"/api/v1/surveillance/reports/{report_id}/{action}/", data or {})
 
     def test_submit_and_validation(self):
         ok = self.report(self.doc_a)
@@ -50,18 +50,18 @@ class SurveillanceTests(APITestCase):
         self.report(self.doc_a)
         self.report(self.doc_s)
         self.client.force_authenticate(self.pharm)
-        self.assertEqual(self.client.get("/api/surveillance/reports/").status_code, 403)
+        self.assertEqual(self.client.get("/api/v1/surveillance/reports/").status_code, 403)
         self.client.force_authenticate(self.doc_b)
-        self.assertEqual(self.client.get("/api/surveillance/reports/").data["count"], 0)
+        self.assertEqual(self.client.get("/api/v1/surveillance/reports/").data["count"], 0)
         self.client.force_authenticate(self.officer)
-        self.assertEqual(self.client.get("/api/surveillance/reports/").data["count"], 2)
+        self.assertEqual(self.client.get("/api/v1/surveillance/reports/").data["count"], 2)
         self.assertEqual(self.report(self.officer).status_code, 403)             # authority can't report
         self.client.force_authenticate(self.doc_a)
-        report_id = self.client.get("/api/surveillance/reports/").data["results"][0]["id"]
+        report_id = self.client.get("/api/v1/surveillance/reports/").data["results"][0]["id"]
         self.assertEqual(self.review(report_id, "accept").status_code, 200)
         self.client.force_authenticate(self.doc_a)
         self.assertEqual(self.client.post(
-            f"/api/surveillance/reports/{report_id}/accept/").status_code, 403)
+            f"/api/v1/surveillance/reports/{report_id}/accept/").status_code, 403)
 
     def test_return_correct_resubmit_with_history(self):
         report_id = self.report(self.doc_a).data["id"]
@@ -69,7 +69,7 @@ class SurveillanceTests(APITestCase):
         self.review(report_id, "return", {"note": "Count looks wrong"})
         self.assertEqual(self.doc_a.notifications.count(), 1)
         self.client.force_authenticate(self.doc_a)
-        fixed = self.client.patch(f"/api/surveillance/reports/{report_id}/", {"case_count": 4})
+        fixed = self.client.patch(f"/api/v1/surveillance/reports/{report_id}/", {"case_count": 4})
         self.assertEqual(fixed.data["status"], "submitted")
         self.assertEqual([e["event"] for e in fixed.data["events"]],
                          ["submitted", "returned", "corrected"])
@@ -78,7 +78,7 @@ class SurveillanceTests(APITestCase):
         report_id = self.report(self.doc_a).data["id"]
         self.review(report_id, "accept")
         self.client.force_authenticate(self.doc_a)
-        url = f"/api/surveillance/reports/{report_id}/"
+        url = f"/api/v1/surveillance/reports/{report_id}/"
         self.assertEqual(self.client.patch(url, {"case_count": 1}).status_code, 400)
         self.assertEqual(self.client.delete(url).status_code, 400)
 
@@ -87,10 +87,10 @@ class SurveillanceTests(APITestCase):
         b = self.report(self.doc_b, cases=3).data["id"]
         self.review(a, "accept")
         self.review(b, "accept")
-        self.assertEqual(self.client.get("/api/surveillance/alerts/").data["count"], 0)  # 9 < 10
+        self.assertEqual(self.client.get("/api/v1/surveillance/alerts/").data["count"], 0)  # 9 < 10
         c = self.report(self.doc_a, cases=4, days_ago=1).data["id"]
         self.review(c, "accept")                                                  # 13 >= 10
-        alerts = self.client.get("/api/surveillance/alerts/").data
+        alerts = self.client.get("/api/v1/surveillance/alerts/").data
         self.assertEqual(alerts["count"], 1)
         alert = alerts["results"][0]
         self.assertEqual((alert["area"], alert["observed_cases"]), ("North", 13))
@@ -99,31 +99,31 @@ class SurveillanceTests(APITestCase):
         self.assertIn("Not a confirmed outbreak", self.officer.notifications.get().message)
         d = self.report(self.doc_b, cases=2, days_ago=1).data["id"]
         self.review(d, "accept")                                                  # no duplicate
-        self.assertEqual(self.client.get("/api/surveillance/alerts/").data["count"], 1)
+        self.assertEqual(self.client.get("/api/v1/surveillance/alerts/").data["count"], 1)
 
     def test_pending_and_other_area_reports_do_not_trigger(self):
         self.report(self.doc_a, cases=50)                                         # not accepted
         south = self.report(self.doc_s, cases=9).data["id"]
         self.review(south, "accept")
         self.client.force_authenticate(self.officer)
-        self.assertEqual(self.client.get("/api/surveillance/alerts/").data["count"], 0)
+        self.assertEqual(self.client.get("/api/v1/surveillance/alerts/").data["count"], 0)
 
     def test_investigation_flow(self):
         self.review(self.report(self.doc_a, cases=12).data["id"], "accept")
-        alert = self.client.get("/api/surveillance/alerts/").data["results"][0]
-        url = f"/api/surveillance/alerts/{alert['id']}/investigate/"
+        alert = self.client.get("/api/v1/surveillance/alerts/").data["results"][0]
+        url = f"/api/v1/surveillance/alerts/{alert['id']}/investigate/"
         self.client.post(url, {"findings": "Visited clinic", "outcome": "monitoring"})
         self.assertEqual(self.client.get(
-            f"/api/surveillance/alerts/{alert['id']}/").data["status"], "under_investigation")
+            f"/api/v1/surveillance/alerts/{alert['id']}/").data["status"], "under_investigation")
         self.client.post(url, {"findings": "Resolved", "outcome": "false_signal"})
         self.assertEqual(self.client.get(
-            f"/api/surveillance/alerts/{alert['id']}/").data["status"], "closed")
+            f"/api/v1/surveillance/alerts/{alert['id']}/").data["status"], "closed")
         self.assertEqual(self.client.post(url, {"findings": "x", "outcome": "monitoring"}).status_code, 400)
 
     def test_facilities_cannot_see_alerts_or_set_thresholds(self):
         self.client.force_authenticate(self.doc_a)
-        self.assertEqual(self.client.get("/api/surveillance/alerts/").status_code, 403)
-        self.assertEqual(self.client.post("/api/surveillance/thresholds/", {
+        self.assertEqual(self.client.get("/api/v1/surveillance/alerts/").status_code, 403)
+        self.assertEqual(self.client.post("/api/v1/surveillance/thresholds/", {
             "disease": self.cholera.pk, "threshold_cases": 1}).status_code, 403)
 
     def test_summary_counts_accepted_only_and_scopes_by_role(self):
@@ -131,17 +131,17 @@ class SurveillanceTests(APITestCase):
         self.review(self.report(self.doc_s, cases=3).data["id"], "accept")
         self.report(self.doc_b, cases=100)                                        # pending
         self.client.force_authenticate(self.officer)
-        data = self.client.get("/api/surveillance/summary/").data
+        data = self.client.get("/api/v1/surveillance/summary/").data
         self.assertEqual(data["results"], [{"group": "Cholera", "cases": 9, "reports": 2}])
         self.assertEqual(data["pending_reports"], 1)
-        by_area = self.client.get("/api/surveillance/summary/?group_by=area").data["results"]
+        by_area = self.client.get("/api/v1/surveillance/summary/?group_by=area").data["results"]
         self.assertEqual({r["group"]: r["cases"] for r in by_area}, {"North": 6, "South": 3})
         self.client.force_authenticate(self.doc_a)
-        own = self.client.get("/api/surveillance/summary/").data["results"]
+        own = self.client.get("/api/v1/surveillance/summary/").data["results"]
         self.assertEqual(own[0]["cases"], 6)
-        self.assertEqual(self.client.get("/api/surveillance/summary/?group_by=x").status_code, 400)
+        self.assertEqual(self.client.get("/api/v1/surveillance/summary/?group_by=x").status_code, 400)
 
     def test_summary_pdf(self):
         self.review(self.report(self.doc_a).data["id"], "accept")
-        response = self.client.get("/api/surveillance/summary/pdf/")
+        response = self.client.get("/api/v1/surveillance/summary/pdf/")
         self.assertTrue(response.content.startswith(b"%PDF"))

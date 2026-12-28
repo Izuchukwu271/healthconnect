@@ -15,6 +15,11 @@ const ROLE_LABELS = {
 function menuFor(user) {
   return [
     { to: "/", label: "Dashboard", show: true, end: true },
+    { to: "/inventory", label: "Inventory", show: can.inventory(user) },
+    { to: "/safety", label: "Drug safety", show: can.recalls(user) },
+    { to: "/patients", label: "Patients and lab", show: can.patients(user) || can.billing(user) },
+    { to: "/surveillance", label: "Disease surveillance", show: can.surveillance(user) },
+    { to: "/admin", label: "Administration", show: can.administration(user) },
     { to: "/notifications", label: "Notifications", show: true, badge: true },
   ].filter((item) => item.show);
 }

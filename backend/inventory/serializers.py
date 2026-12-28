@@ -24,9 +24,11 @@ class MedicineSerializer(serializers.ModelSerializer):
 
 
 class BatchSerializer(serializers.ModelSerializer):
+    medicine_name = serializers.CharField(source="medicine.name", read_only=True)
+
     class Meta:
         model = Batch
-        fields = ["id", "medicine", "batch_number", "expiry_date", "quantity"]
+        fields = ["id", "medicine", "medicine_name", "batch_number", "expiry_date", "quantity"]
         read_only_fields = ["quantity"]
         validators = []  # uniqueness is checked below with a clearer message
 
@@ -53,11 +55,13 @@ class BatchSerializer(serializers.ModelSerializer):
 class StockTransactionSerializer(serializers.ModelSerializer):
     quantity = serializers.IntegerField(min_value=1, max_value=1_000_000)
     performed_by = serializers.CharField(source="performed_by.username", read_only=True)
+    medicine_name = serializers.CharField(source="batch.medicine.name", read_only=True)
+    batch_number = serializers.CharField(source="batch.batch_number", read_only=True)
 
     class Meta:
         model = StockTransaction
-        fields = ["id", "batch", "kind", "quantity", "balance_after",
-                  "performed_by", "created_at"]
+        fields = ["id", "batch", "medicine_name", "batch_number", "kind", "quantity",
+                  "balance_after", "performed_by", "created_at"]
         read_only_fields = ["balance_after"]
 
     def validate_batch(self, batch):

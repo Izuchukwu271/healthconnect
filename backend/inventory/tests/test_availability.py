@@ -25,7 +25,7 @@ class AvailabilityTests(APITestCase):
         self.client.force_authenticate(user)
 
     def get(self, term="amox"):
-        return self.client.get("/api/inventory/availability/", {"search": term})
+        return self.client.get("/api/v1/inventory/availability/", {"search": term})
 
     def test_shows_only_sharing_other_facilities_with_unexpired_stock(self):
         rows = self.get().data["results"]
@@ -37,7 +37,7 @@ class AvailabilityTests(APITestCase):
 
     def test_short_search_rejected(self):
         self.assertEqual(self.get("am").status_code, 400)
-        self.assertEqual(self.client.get("/api/inventory/availability/").status_code, 400)
+        self.assertEqual(self.client.get("/api/v1/inventory/availability/").status_code, 400)
 
     def test_requires_login(self):
         self.client.force_authenticate(None)

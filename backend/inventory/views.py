@@ -75,7 +75,8 @@ class BatchViewSet(AuditedViewSet):
     search_fields = ["batch_number", "medicine__name"]
 
     def get_queryset(self):
-        return Batch.objects.filter(medicine__facility=self.request.user.facility)
+        return Batch.objects.filter(
+            medicine__facility=self.request.user.facility).select_related("medicine")
 
 
 class StockTransactionViewSet(mixins.CreateModelMixin, mixins.ListModelMixin,
@@ -88,9 +89,12 @@ class StockTransactionViewSet(mixins.CreateModelMixin, mixins.ListModelMixin,
     search_fields = ["batch__batch_number", "batch__medicine__name"]
 
     def get_queryset(self):
-        return StockTransaction.objects.filter(
+        qs = StockTransaction.objects.filter(
             batch__medicine__facility=self.request.user.facility
-        ).select_related("performed_by")
+        ).select_related("performed_by", "batch__medicine")
+        if self.request.query_params.get("batch"):
+            qs = qs.filter(batch_id=self.request.query_params["batch"])
+        return qs
 
     def perform_create(self, serializer):
         data = serializer.validated_data

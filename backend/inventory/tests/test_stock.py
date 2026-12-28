@@ -21,7 +21,7 @@ class StockTests(APITestCase):
         self.client.force_authenticate(self.officer)
 
     def move(self, kind, quantity):
-        return self.client.post("/api/inventory/transactions/", {
+        return self.client.post("/api/v1/inventory/transactions/", {
             "batch": self.batch.pk, "kind": kind, "quantity": quantity})
 
     def balance(self):
@@ -52,5 +52,5 @@ class StockTests(APITestCase):
         self.assertEqual(self.balance(), 0)
 
     def test_balance_cannot_be_edited_directly(self):
-        self.client.patch(f"/api/inventory/batches/{self.batch.pk}/", {"quantity": 999})
+        self.client.patch(f"/api/v1/inventory/batches/{self.batch.pk}/", {"quantity": 999})
         self.assertEqual(self.balance(), 0)

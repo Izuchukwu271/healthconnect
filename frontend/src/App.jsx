@@ -5,6 +5,12 @@ import Login from "./pages/Login";
 import Register from "./pages/Register";
 import Dashboard from "./pages/Dashboard";
 import Notifications from "./pages/Notifications";
+import Inventory from "./pages/Inventory";
+import Recalls from "./pages/Recalls";
+import PatientsLabs from "./pages/Patients";
+import Surveillance from "./pages/Surveillance";
+import Admin from "./pages/Admin";
+import { can } from "./access";
 
 export default function App() {
   const { user, ready } = useAuth();
@@ -24,6 +30,11 @@ export default function App() {
       <Route element={<Layout />}>
         <Route path="/" element={<Dashboard />} />
         <Route path="/notifications" element={<Notifications />} />
+        {can.inventory(user) && <Route path="/inventory" element={<Inventory />} />}
+        <Route path="/safety" element={<Recalls />} />
+        {(can.patients(user) || can.billing(user)) && <Route path="/patients" element={<PatientsLabs />} />}
+        {can.surveillance(user) && <Route path="/surveillance" element={<Surveillance />} />}
+        {can.administration(user) && <Route path="/admin" element={<Admin />} />}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

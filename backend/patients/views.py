@@ -76,7 +76,7 @@ class LabRequestViewSet(mixins.CreateModelMixin, mixins.ListModelMixin,
 
     def get_queryset(self):
         qs = LabRequest.objects.filter(facility=self.request.user.facility).select_related(
-            "patient", "requested_by", "specimen", "result")
+            "patient", "requested_by", "specimen", "result", "bill")
         params = self.request.query_params
         if params.get("status"):
             qs = qs.filter(status=params["status"])

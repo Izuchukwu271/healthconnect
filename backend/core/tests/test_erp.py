@@ -25,7 +25,7 @@ class ERPTests(APITestCase):
             username="admin_b", password=PASSWORD, facility=self.beta, role="admin")
 
     def login(self, username, password=PASSWORD):
-        return self.client.post("/api/auth/login/", {"username": username, "password": password})
+        return self.client.post("/api/v1/auth/login/", {"username": username, "password": password})
 
     # FR-ERP-05
     def test_login_success_and_failure_are_recorded_without_passwords(self):
@@ -42,23 +42,23 @@ class ERPTests(APITestCase):
         self.login("admin_b", "bad")
         self.login("admin_a")
         self.client.force_authenticate(self.admin)
-        rows = self.client.get("/api/security-events/").data["results"]
+        rows = self.client.get("/api/v1/security-events/").data["results"]
         self.assertEqual({r["username"] for r in rows}, {"admin_a"})
         self.client.force_authenticate(self.clin)
-        self.assertEqual(self.client.get("/api/security-events/").status_code, 403)
+        self.assertEqual(self.client.get("/api/v1/security-events/").status_code, 403)
 
     # FR-ERP-07
     def test_health_for_admin_only(self):
         self.login("admin_a", "bad")
         self.client.force_authenticate(self.admin)
-        data = self.client.get("/api/health/").data
+        data = self.client.get("/api/v1/health/").data
         self.assertEqual((data["status"], data["database"]), ("ok", "ok"))
         self.assertEqual(data["failed_logins_24h"], 1)
         self.assertEqual(data["active_users"], 2)
         self.client.force_authenticate(self.clin)
-        self.assertEqual(self.client.get("/api/health/").status_code, 403)
+        self.assertEqual(self.client.get("/api/v1/health/").status_code, 403)
         self.client.force_authenticate(None)
-        self.assertEqual(self.client.get("/api/health/").status_code, 401)
+        self.assertEqual(self.client.get("/api/v1/health/").status_code, 401)
 
     # FR-ERP-08
     def test_failed_stock_workflow_leaves_nothing_half_saved(self):
@@ -90,3 +90,32 @@ class ERPTests(APITestCase):
         self.assertEqual(notice.status, "draft")
         self.assertEqual(RecallAction.objects.count(), 0)
         self.assertFalse(AuditLog.objects.filter(action="recall.activated").exists())
+
+
+class AuditorAndPagingTests(APITestCase):
+    def setUp(self):
+        self.facility = Facility.objects.create(name="Alpha", kind="hospital")
+        self.auditor = User.objects.create_user(username="aud", facility=self.facility, role="auditor")
+        self.clin = User.objects.create_user(username="cl", facility=self.facility, role="clinician")
+
+    def test_auditor_reads_audit_trail_but_not_users_or_health(self):
+        self.client.force_authenticate(self.auditor)
+        self.assertEqual(self.client.get("/api/v1/audit-logs/").status_code, 200)
+        self.assertEqual(self.client.get("/api/v1/security-events/").status_code, 200)
+        self.assertEqual(self.client.get("/api/v1/users/").status_code, 403)
+        self.assertEqual(self.client.get("/api/v1/health/").status_code, 403)
+
+    def test_other_roles_cannot_read_audit_trail(self):
+        self.client.force_authenticate(self.clin)
+        self.assertEqual(self.client.get("/api/v1/audit-logs/").status_code, 403)
+
+    def test_page_size_is_adjustable_but_capped(self):
+        for i in range(25):
+            AuditLog_create(self.facility, self.auditor, i)
+        self.client.force_authenticate(self.auditor)
+        self.assertEqual(len(self.client.get("/api/v1/audit-logs/").data["results"]), 20)
+        self.assertEqual(len(self.client.get("/api/v1/audit-logs/?page_size=200").data["results"]), 25)
+
+
+def AuditLog_create(facility, user, i):
+    AuditLog.objects.create(facility=facility, actor=user, action="test", target=str(i))

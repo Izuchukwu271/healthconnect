@@ -32,29 +32,29 @@ class RecallTests(APITestCase):
         self.beta = self.make("Beta", "pharmacy", "beta", "safety_officer", stock=20)
         self.gamma = self.make("Gamma", "pharmacy", "gamma", "safety_officer")  # no stock
         self.client.force_authenticate(self.agency)
-        self.notice = self.client.post("/api/safety/recalls/", NOTICE, format="json").data
+        self.notice = self.client.post("/api/v1/safety/recalls/", NOTICE, format="json").data
 
     def activate(self):
-        return self.client.post(f"/api/safety/recalls/{self.notice['id']}/activate/")
+        return self.client.post(f"/api/v1/safety/recalls/{self.notice['id']}/activate/")
 
     def action_of(self, user):
         self.client.force_authenticate(user)
-        return self.client.get("/api/safety/actions/").data["results"][0]
+        return self.client.get("/api/v1/safety/actions/").data["results"][0]
 
     def test_notice_starts_as_draft_with_no_facility_actions(self):
         self.assertEqual(self.notice["status"], "draft")
         self.client.force_authenticate(self.alpha)
-        self.assertEqual(self.client.get("/api/safety/actions/").data["count"], 0)
+        self.assertEqual(self.client.get("/api/v1/safety/actions/").data["count"], 0)
 
     def test_only_authorized_source_can_create(self):
         self.client.force_authenticate(self.alpha)
-        response = self.client.post("/api/safety/recalls/", {**NOTICE, "reference_number": "X"},
+        response = self.client.post("/api/v1/safety/recalls/", {**NOTICE, "reference_number": "X"},
                                     format="json")
         self.assertEqual(response.status_code, 403)
 
     def test_cannot_register_as_regulator(self):
         self.client.force_authenticate(None)
-        response = self.client.post("/api/facilities/register/", {
+        response = self.client.post("/api/v1/facilities/register/", {
             "facility_name": "Fake Agency", "kind": "regulator",
             "username": "fake", "password": "Str0ng-Pass-2026"})
         self.assertEqual(response.status_code, 400)
@@ -65,7 +65,7 @@ class RecallTests(APITestCase):
         self.assertEqual(response.data["status"], "active")
         self.assertEqual(self.action_of(self.alpha)["affected_quantity"], 50)
         self.client.force_authenticate(self.gamma)
-        self.assertEqual(self.client.get("/api/safety/actions/").data["count"], 0)
+        self.assertEqual(self.client.get("/api/v1/safety/actions/").data["count"], 0)
         self.assertEqual(self.alpha.notifications.count(), 1)
         self.assertEqual(self.alpha_inv.notifications.count(), 1)
         self.assertEqual(self.gamma.notifications.count(), 0)
@@ -75,7 +75,7 @@ class RecallTests(APITestCase):
     def test_full_workflow_history_and_issuer_notified(self):
         self.activate()
         action = self.action_of(self.alpha)
-        url = f"/api/safety/actions/{action['id']}"
+        url = f"/api/v1/safety/actions/{action['id']}"
         self.assertEqual(self.client.post(f"{url}/record/", {
             "quarantined_quantity": 10, "disposed_quantity": 0}).status_code, 400)
         self.assertEqual(self.client.post(f"{url}/acknowledge/").status_code, 200)
@@ -90,7 +90,7 @@ class RecallTests(APITestCase):
     def test_quantity_rules(self):
         self.activate()
         action = self.action_of(self.alpha)
-        url = f"/api/safety/actions/{action['id']}"
+        url = f"/api/v1/safety/actions/{action['id']}"
         self.client.post(f"{url}/acknowledge/")
         for q, d in ((51, 0), (10, 11)):
             response = self.client.post(f"{url}/record/",
@@ -101,24 +101,24 @@ class RecallTests(APITestCase):
         self.activate()
         for user in (self.alpha, self.beta):
             action = self.action_of(user)
-            url = f"/api/safety/actions/{action['id']}"
+            url = f"/api/v1/safety/actions/{action['id']}"
             self.client.post(f"{url}/acknowledge/")
             self.client.post(f"{url}/complete/")
         self.client.force_authenticate(self.agency)
-        self.assertEqual(self.client.get("/api/safety/recalls/").data["results"][0]["status"],
+        self.assertEqual(self.client.get("/api/v1/safety/recalls/").data["results"][0]["status"],
                          "closed")
 
     def test_facility_cannot_act_on_another_facilitys_action(self):
         self.activate()
         action = self.action_of(self.alpha)
         self.client.force_authenticate(self.beta)
-        response = self.client.post(f"/api/safety/actions/{action['id']}/acknowledge/")
+        response = self.client.post(f"/api/v1/safety/actions/{action['id']}/acknowledge/")
         self.assertEqual(response.status_code, 404)
 
     def test_issuer_can_monitor_but_not_act(self):
         self.activate()
         self.client.force_authenticate(self.agency)
-        self.assertEqual(self.client.get("/api/safety/actions/").data["count"], 2)
-        action_id = self.client.get("/api/safety/actions/").data["results"][0]["id"]
-        response = self.client.post(f"/api/safety/actions/{action_id}/acknowledge/")
+        self.assertEqual(self.client.get("/api/v1/safety/actions/").data["count"], 2)
+        action_id = self.client.get("/api/v1/safety/actions/").data["results"][0]["id"]
+        response = self.client.post(f"/api/v1/safety/actions/{action_id}/acknowledge/")
         self.assertEqual(response.status_code, 400)

@@ -155,4 +155,5 @@ class SummaryView(generics.GenericAPIView):
         total = lambda qs: qs.aggregate(t=Sum("amount"))["t"] or 0
         return Response({
             "unpaid_bills": Bill.objects.filter(facility=facility, status="unpaid").count(),
-            "collected_today_xaf": total(today), "collected_total_xaf": total(paid)})
+            "collected_today_xaf": total(today), "collected_total_xaf": total(paid),
+            "payment_mode": settings.PAYMENT_PROVIDER})

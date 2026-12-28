@@ -24,23 +24,23 @@ class BillingTests(APITestCase):
         self.outsider = self.user(self.beta, "out", "clinician")
         LabTest.objects.create(facility=self.alpha, name="Malaria RDT", price_xaf=5000)
         self.client.force_authenticate(self.doc)
-        patient = self.client.post("/api/patients/patients/", {
+        patient = self.client.post("/api/v1/patients/patients/", {
             "full_name": "Jane Doe", "date_of_birth": "1990-05-01", "sex": "female"}).data
         self.patient = patient
 
     def request_test(self, priority="routine", test="Malaria RDT"):
         self.client.force_authenticate(self.doc)
-        return self.client.post("/api/patients/requests/", {
+        return self.client.post("/api/v1/patients/requests/", {
             "patient": self.patient["id"], "test_name": test, "priority": priority})
 
     def bill_of(self, request_id):
         self.client.force_authenticate(self.doc)
-        return [b for b in self.client.get("/api/billing/bills/").data["results"]
+        return [b for b in self.client.get("/api/v1/billing/bills/").data["results"]
                 if b["request_number"] == f"LR-{request_id}"][0]
 
     def pay(self, bill, **data):
         self.client.force_authenticate(self.doc)
-        return self.client.post(f"/api/billing/bills/{bill['id']}/pay/", data)
+        return self.client.post(f"/api/v1/billing/bills/{bill['id']}/pay/", data)
 
     def test_bill_created_from_price_list(self):
         req = self.request_test()
@@ -55,13 +55,13 @@ class BillingTests(APITestCase):
     def test_lab_blocked_until_paid_unless_urgent(self):
         req = self.request_test().data
         self.client.force_authenticate(self.lab)
-        url = f"/api/patients/requests/{req['id']}/specimen/"
+        url = f"/api/v1/patients/requests/{req['id']}/specimen/"
         body = {"accepted": True, "specimen_type": "blood"}
         self.assertEqual(self.client.post(url, body).status_code, 400)
         urgent = self.request_test(priority="urgent").data
         self.client.force_authenticate(self.lab)
         self.assertEqual(self.client.post(
-            f"/api/patients/requests/{urgent['id']}/specimen/", body).status_code, 200)
+            f"/api/v1/patients/requests/{urgent['id']}/specimen/", body).status_code, 200)
 
     def test_mobile_money_flow_receipt_and_notification(self):
         bill = self.bill_of(self.request_test().data["id"])
@@ -72,12 +72,12 @@ class BillingTests(APITestCase):
         self.assertEqual(self.pay(bill, method="mobile_money", operator="mtn",
                                   phone="670000000").status_code, 400)  # one at a time
         self.client.force_authenticate(self.doc)
-        done = self.client.post(f"/api/billing/payments/{payment.pk}/simulate/",
+        done = self.client.post(f"/api/v1/billing/payments/{payment.pk}/simulate/",
                                 {"outcome": "successful"})
         self.assertEqual(done.data["status"], "successful")
         self.assertEqual(Bill.objects.get().status, "paid")
         self.assertTrue(self.lab.notifications.filter(message__contains="was paid").exists())
-        pdf = self.client.get(f"/api/billing/payments/{payment.pk}/receipt/")
+        pdf = self.client.get(f"/api/v1/billing/payments/{payment.pk}/receipt/")
         self.assertTrue(pdf.content.startswith(b"%PDF"))
         self.assertEqual(self.pay(bill, method="cash").status_code, 400)  # already paid
 
@@ -85,12 +85,12 @@ class BillingTests(APITestCase):
         bill = self.bill_of(self.request_test().data["id"])
         self.pay(bill, method="mobile_money", operator="orange", phone="690000000")
         payment = Payment.objects.get()
-        self.client.post(f"/api/billing/payments/{payment.pk}/simulate/", {"outcome": "failed"})
+        self.client.post(f"/api/v1/billing/payments/{payment.pk}/simulate/", {"outcome": "failed"})
         payment.refresh_from_db()
         self.assertEqual(payment.status, "failed")
         self.assertIsNone(payment.receipt_number)
         self.assertEqual(self.client.get(
-            f"/api/billing/payments/{payment.pk}/receipt/").status_code, 400)
+            f"/api/v1/billing/payments/{payment.pk}/receipt/").status_code, 400)
         self.assertEqual(self.pay(bill, method="cash").status_code, 201)
 
     def test_cash_payment_settles_immediately(self):
@@ -109,7 +109,7 @@ class BillingTests(APITestCase):
         self.client.force_authenticate(None)
         sig = hmac_hex(__import__("django.conf").conf.settings.SECRET_KEY, raw) \
             if signature is None else signature
-        return self.client.post("/api/billing/webhooks/notchpay/", raw,
+        return self.client.post("/api/v1/billing/webhooks/notchpay/", raw,
                                 content_type="application/json", HTTP_X_NOTCH_SIGNATURE=sig)
 
     def test_webhook_rejects_bad_signature_and_is_idempotent(self):
@@ -149,22 +149,22 @@ class BillingTests(APITestCase):
     def test_access_rules(self):
         bill = self.bill_of(self.request_test().data["id"])
         self.client.force_authenticate(self.pharm)
-        self.assertEqual(self.client.get("/api/billing/bills/").status_code, 403)
+        self.assertEqual(self.client.get("/api/v1/billing/bills/").status_code, 403)
         self.client.force_authenticate(self.mgr)
-        self.assertEqual(self.client.get("/api/billing/bills/").status_code, 200)
-        self.assertEqual(self.client.post(f"/api/billing/bills/{bill['id']}/pay/",
+        self.assertEqual(self.client.get("/api/v1/billing/bills/").status_code, 200)
+        self.assertEqual(self.client.post(f"/api/v1/billing/bills/{bill['id']}/pay/",
                                           {"method": "cash"}).status_code, 403)
         self.client.force_authenticate(self.outsider)
-        self.assertEqual(self.client.get("/api/billing/bills/").data["count"], 0)
-        self.assertEqual(self.client.post(f"/api/billing/bills/{bill['id']}/pay/",
+        self.assertEqual(self.client.get("/api/v1/billing/bills/").data["count"], 0)
+        self.assertEqual(self.client.post(f"/api/v1/billing/bills/{bill['id']}/pay/",
                                           {"method": "cash"}).status_code, 404)
 
     def test_price_list_managed_by_lab_or_admin_only(self):
         self.client.force_authenticate(self.doc)
-        self.assertEqual(self.client.post("/api/billing/tests/", {"name": "X", "price_xaf": 1}).status_code, 403)
+        self.assertEqual(self.client.post("/api/v1/billing/tests/", {"name": "X", "price_xaf": 1}).status_code, 403)
         self.client.force_authenticate(self.lab)
-        self.assertEqual(self.client.post("/api/billing/tests/", {"name": "X", "price_xaf": 1000}).status_code, 201)
-        self.assertEqual(self.client.post("/api/billing/tests/", {"name": "x", "price_xaf": 1000}).status_code, 400)
+        self.assertEqual(self.client.post("/api/v1/billing/tests/", {"name": "X", "price_xaf": 1000}).status_code, 201)
+        self.assertEqual(self.client.post("/api/v1/billing/tests/", {"name": "x", "price_xaf": 1000}).status_code, 400)
 
     def test_email_sent_without_sensitive_details(self):
         mail.outbox.clear()
