@@ -3,15 +3,19 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import generics, serializers
 from rest_framework.response import Response
 
+from .emailer import email_users
 from .models import Notification, User
 from .permissions import IsFacilityMember
 
 
 def notify(facility, roles, message):
     """Notify the active users of one facility who hold one of the roles."""
-    users = User.objects.filter(facility=facility, role__in=roles, is_active=True)
+    users = list(User.objects.filter(facility=facility, role__in=roles, is_active=True))
     Notification.objects.bulk_create(
         [Notification(recipient=user, message=message) for user in users])
+    # Same text as the in-app notice: it never contains patient or result details.
+    email_users(users, "HealthConnect notification",
+                f"{message}\n\nSign in to HealthConnect to see the details.")
 
 
 class NotificationSerializer(serializers.ModelSerializer):

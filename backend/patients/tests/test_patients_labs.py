@@ -1,5 +1,6 @@
 from rest_framework.test import APITestCase
 
+from billing.models import LabTest
 from core.models import AuditLog, Facility, User
 
 
@@ -17,6 +18,7 @@ class PatientLabTests(APITestCase):
         self.admin = self.user(self.alpha, "adm", "admin")
         self.pharm = self.user(self.alpha, "ph", "inventory_officer")
         self.outsider = self.user(self.beta, "out", "clinician")
+        LabTest.objects.create(facility=self.alpha, name="Malaria RDT", price_xaf=5000)
         self.client.force_authenticate(self.doc)
         self.patient = self.client.post("/api/patients/patients/", {
             "full_name": "Jane Doe", "date_of_birth": "1990-05-01",

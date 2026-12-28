@@ -4,6 +4,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from core.models import AuditLog
+from billing import services as billing
 from core.notifications import notify
 
 from .models import LabRequest, LabResult, Specimen
@@ -22,9 +23,11 @@ def require_status(req, allowed, message):
 
 @transaction.atomic
 def create_request(user, patient, test_name, priority):
+    price = billing.price_for(user.facility, test_name)   # FR-PAY-01: the configured price
     req = LabRequest.objects.create(
         facility=user.facility, patient=patient, test_name=test_name,
         priority=priority, requested_by=user)
+    billing.create_bill(req, price)
     audit(user, "lab.requested", req.request_number)
     notify(user.facility, ["lab_personnel"], f"New {priority} lab request {req.request_number}")
     return req
@@ -33,6 +36,8 @@ def create_request(user, patient, test_name, priority):
 @transaction.atomic
 def record_specimen(req, user, accepted, specimen_type, collected_at, reason):
     require_status(req, [S.REQUESTED, S.SPECIMEN_REJECTED], "Specimen cannot be recorded now")
+    if not billing.is_cleared(req):
+        raise ValidationError("Payment is required first (or mark the request urgent).")
     if not accepted and not reason:
         raise ValidationError({"rejection_reason": "Give a reason when rejecting a specimen."})
     Specimen.objects.update_or_create(request=req, defaults={

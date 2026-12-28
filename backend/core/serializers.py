@@ -20,6 +20,7 @@ class RegisterFacilitySerializer(serializers.Serializer):
     kind = serializers.ChoiceField(
         choices=[c for c in Facility.Kind.choices if c[0] != Facility.Kind.REGULATOR])
     area = serializers.CharField(max_length=100, required=False, allow_blank=True, default="")
+    email = serializers.EmailField(required=False, allow_blank=True, default="")
     username = serializers.CharField(max_length=150)
     password = serializers.CharField(write_only=True)
 
@@ -41,7 +42,7 @@ class RegisterFacilitySerializer(serializers.Serializer):
         facility = Facility.objects.create(
             name=data["facility_name"], kind=data["kind"], area=data["area"])
         user = User.objects.create_user(
-            username=data["username"], password=data["password"],
+            username=data["username"], password=data["password"], email=data["email"],
             facility=facility, role=User.Role.ADMIN)
         AuditLog.objects.create(facility=facility, actor=user,
                                 action="facility.registered", target=facility.name)
@@ -51,10 +52,11 @@ class RegisterFacilitySerializer(serializers.Serializer):
 class UserSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True)
     role = serializers.ChoiceField(choices=User.Role.choices)
+    email = serializers.EmailField(required=False, allow_blank=True)
 
     class Meta:
         model = User
-        fields = ["id", "username", "password", "role"]
+        fields = ["id", "username", "email", "password", "role"]
 
     def validate(self, attrs):
         return check_password(attrs)

@@ -43,6 +43,7 @@ INSTALLED_APPS = [
     "safety",
     "patients",
     "surveillance",
+    "billing",
 ]
 
 MIDDLEWARE = [
@@ -146,3 +147,21 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {"anon": "30/min"},
 }
 SPECTACULAR_SETTINGS = {"TITLE": "HealthConnect API", "VERSION": "0.1.0"}
+
+# --- External services -------------------------------------------------
+# E-mail notifications: console output in development, SMTP in production.
+EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
+EMAIL_HOST = os.getenv("EMAIL_HOST", "")
+EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "1") == "1"
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "HealthConnect <no-reply@healthconnect.local>")
+EMAIL_NOTIFICATIONS = os.getenv("EMAIL_NOTIFICATIONS", "1") == "1"
+
+# Mobile Money through the Notch Pay aggregator. "mock" needs no account (demo/tests).
+PAYMENT_PROVIDER = os.getenv("PAYMENT_PROVIDER", "mock")      # "mock" or "notchpay"
+PAYMENT_CURRENCY = "XAF"
+NOTCHPAY_BASE_URL = os.getenv("NOTCHPAY_BASE_URL", "https://api.notchpay.co")
+NOTCHPAY_PUBLIC_KEY = os.getenv("NOTCHPAY_PUBLIC_KEY", "")    # pk_test_... in sandbox
+NOTCHPAY_HASH_KEY = os.getenv("NOTCHPAY_HASH_KEY", "")        # webhook secret (hsk_test_...)
